@@ -48,6 +48,9 @@ export function parseVote(s: string | undefined, loose = false): Vote | null {
   return { n, m, text: `${n}OO${m}`, level: lv ? lv[1].replace(/\s+/g, '') : '' };
 }
 
+/** A cell that holds nothing but a voting ("1OO2", "2oo3 @ 50%LEL"), whatever column it sits in. */
+export const isVoteValue = (s: string | undefined) => !!s && /^\s*\d{1,2}\s*OO\s*\d{1,2}\b(\s*@.*)?\s*$/i.test(s);
+
 /** Same detector however a chart spells it: "_FZ01DFIU005_01", "FZ01DFIU005", "%FZ01DFIU005_1". */
 export function memberKey(tag: string): string {
   return compact(coreTag(tag).replace(/^_+/, '').replace(/_0?1$/, ''));

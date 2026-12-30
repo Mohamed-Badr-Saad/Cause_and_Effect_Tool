@@ -21,7 +21,7 @@ import { downloadXlsx, type ExportSheet } from '../lib/xlsxWrite';
 import { CodeChip, Empty, TagLink, copyText } from '../components/bits';
 import { TraceView, hasChain } from '../components/TraceView';
 import { VotingPanel, VotingTable } from '../components/VotingPanel';
-import { showVoting } from '../lib/voting';
+import { isVoteValue, showVoting } from '../lib/voting';
 
 type Tab = 'effects' | 'causes' | 'chain' | 'voting';
 const CLASS_ORDER: CodeClass[] = ['action', 'delay', 'abort', 'reset', 'inhibit', 'other'];
@@ -157,7 +157,7 @@ function SignalDataPanel({ entry }: { entry: Entry }) {
                   {[...main, ...other].map((v, j) => (
                     <div key={j} className={v.label === 'Set point' ? 'sd-sp' : ''}>
                       <dt>{v.label}</dt>
-                      <dd>{v.label === 'Voting' ? showVoting(v.value) : v.value}</dd>
+                      <dd>{v.label === 'Voting' || isVoteValue(v.value) ? showVoting(v.value) : v.value}</dd>
                     </div>
                   ))}
                 </dl>

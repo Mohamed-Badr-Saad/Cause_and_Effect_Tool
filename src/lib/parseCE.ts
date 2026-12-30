@@ -16,7 +16,7 @@ import type { RawSheet } from './xlsxRead';
 import type { Matrix, ParseResult, SheetReport, TripGroup, TripItem, Signal } from './model';
 import { parseConverted } from './parseConverted';
 import { detectNotesSheet, detectSignalDataSheet, finalise, headerField, infoColumns, rowData, type NotesBook, type PendingData } from './signalData';
-import { parseVote } from './voting';
+import { isVoteValue, parseVote } from './voting';
 
 const clean = (v: string | undefined) => (v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -79,13 +79,19 @@ function parseMatrix(sheet: RawSheet, file: string, tagRow: number, labelCol: nu
   const links: [number, number, string][] = [];
   const recent: string[] = [];
   const vCol = info.find((x) => headerField(x.header).label === 'Voting');
+  // the voting of a row: its Voting column, else any info cell that holds only a voting
+  const voteCell = (row: (string | undefined)[]) => {
+    const v = vCol ? clean(row[vCol.col]) : '';
+    if (v && parseVote(v, true)) return v;
+    return info.map((x) => clean(row[x.col])).find((c) => isVoteValue(c)) ?? '';
+  };
   for (let r = tagRow + 1; r < rows.length; r++) {
     const row = rows[r];
     if (!row) continue;
     const tag = clean(row[tagCol]);
     const desc = clean(row[descCol]);
     // Skip the effect-number row and repeated header rows (a row with only a voting, "2OO2", is kept).
-    if (!tag && !desc && !(vCol && parseVote(clean(row[vCol.col]), true))) continue;
+    if (!tag && !desc && !voteCell(row)) continue;
     const up = tag.toUpperCase().replace(/[\s.]/g, '');
     if (up === 'TAGNO' || up === 'TAG') continue;
     // A row with a title but no tag and no marks is a section heading ("PLANT SHUTDOWN - LEVEL 0 (ZONE 1)").
@@ -97,10 +103,11 @@ function parseMatrix(sheet: RawSheet, file: string, tagRow: number, labelCol: nu
     if (tag) recent.push(tag);
     else {
       // a voting row with no tag under the detectors it votes on ("2OO2 @50%LEL"): name it after them
-      const vote = parseVote(vCol ? clean(row[vCol.col]) : '', true) ?? parseVote(desc);
+      const cell = voteCell(row);
+      const vote = (cell ? parseVote(cell, true) : null) ?? parseVote(desc);
       if (vote && recent.length) {
         const mem = recent.slice(-Math.min(vote.m, recent.length)).map((t) => t.split(' ')[0]);
-        const raw = vCol ? clean(row[vCol.col]) : desc;
+        const raw = cell || desc;
         const at = /@\s*\S+/.exec(raw)?.[0] ?? '';
         rowTag = `${mem.join('/')} ${vote.text}${at ? ' ' + at : ''}`;
       }

@@ -1,7 +1,7 @@
 import type { Dataset, Signal, SignalNote } from './model';
 import { dataFromTag } from './signalData';
 import { compact, coreTag, expandTag, normTag } from './tags';
-import { buildVoteGroups, memberKey, parseVote, type VoteGroup } from './voting';
+import { buildVoteGroups, isVoteValue, memberKey, parseVote, type VoteGroup } from './voting';
 
 export type Role = 'cause' | 'effect';
 export interface Occ {
@@ -153,6 +153,9 @@ export function buildIndex(ds: Dataset): CEIndex {
       const v = d.values.find((x) => x.label === 'Voting');
       const p = v && parseVote(v.value, true);
       if (p) return p;
+      // a voting typed under another header (a shifted "Healthy" column, say)
+      const any = d.values.find((x) => isVoteValue(x.value));
+      if (any) return parseVote(any.value);
     }
     return null;
   };
