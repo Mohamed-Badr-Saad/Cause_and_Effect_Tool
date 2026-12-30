@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TemplateButton } from './components/TemplateButton';
 import { useMedia } from './components/bits';
 import { AppCtx, useApp, type AppState, type Toast } from './lib/context';
+import { BUILD_ID, applyUpdate, startUpdates } from './lib/update';
 import { buildIndex } from './lib/ceIndex';
 import { emptyDataset, type Dataset } from './lib/model';
 import { importFiles as runImport } from './lib/importFiles';
@@ -26,6 +27,8 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const toastId = useRef(1);
+  const [newBuild, setNewBuild] = useState('');
+  useEffect(() => startUpdates(setNewBuild), []);
   const route = useRoute();
   const ix = useMemo(() => buildIndex(ds), [ds]);
 
@@ -203,6 +206,17 @@ export default function App() {
       {dragging && (
         <div className="drop-overlay" aria-hidden="true">
           <div>Drop to import C&E workbooks</div>
+        </div>
+      )}
+      {newBuild && (
+        <div className="update-bar" role="status">
+          <span>A new version of C&amp;E Explorer is available.</span>
+          <button className="btn primary" onClick={() => applyUpdate()}>
+            Reload
+          </button>
+          <button className="link" onClick={() => setNewBuild('')}>
+            Later
+          </button>
         </div>
       )}
       <div className="toasts" role="status" aria-live="polite">
@@ -401,6 +415,7 @@ function SideNav() {
           <span aria-hidden="true">·</span>
           <a href="https://www.linkedin.com/in/mohamed-badr-95283b278" target="_blank" rel="noopener noreferrer">LinkedIn</a>
         </span>
+        <span className="credit-build" title="Build of this copy of the app">Version {BUILD_ID}</span>
       </div>
     </>
   );

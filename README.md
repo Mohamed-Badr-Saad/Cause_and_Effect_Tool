@@ -138,3 +138,9 @@ src/
 ```
 
 After `npm run build`, copy `dist/index.html` over `CE_Explorer.html` to update the shareable file.
+
+**Updates of the installed app.** Every build writes `version.json` with its build id (also shown at the bottom of
+the sidebar as "Version …"). The installed app compares it with the server when it starts, whenever it comes back
+to the screen, when it goes online and every 15 minutes. If a newer deployment is found it reloads by itself when
+just reopened, otherwise it shows a "New version available · Reload" bar. The worker always fetches the page from
+the network when online (past the browser cache) and keeps the last copy for offline use.
