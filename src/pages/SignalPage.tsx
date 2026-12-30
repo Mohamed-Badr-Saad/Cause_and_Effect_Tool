@@ -21,7 +21,7 @@ import { downloadXlsx, type ExportSheet } from '../lib/xlsxWrite';
 import { CodeChip, Empty, TagLink, copyText } from '../components/bits';
 import { TraceView, hasChain } from '../components/TraceView';
 import { VotingPanel, VotingTable } from '../components/VotingPanel';
-import { isVoteValue, showVoting } from '../lib/voting';
+import { groupMembers, isVoteValue, memberKey, showVoting } from '../lib/voting';
 
 type Tab = 'effects' | 'causes' | 'chain' | 'voting';
 const CLASS_ORDER: CodeClass[] = ['action', 'delay', 'abort', 'reset', 'inhibit', 'other'];
@@ -38,6 +38,14 @@ export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSear
     () => sameSignal(ix, sigKey).filter((e) => e.key !== sigKey && !voteKeys.has(e.key)),
     [ix, sigKey, voteKeys]
   );
+  // set-point data written for a group tag ("A/B 1OO2", Tag in PDF …) while the chart lists the detectors one per row
+  const onChart = useMemo(() => {
+    if (entry?.occ.length) return [];
+    const names = [...groupMembers(entry?.tag ?? ''), ...(entry?.data ?? []).flatMap((d) => d.values.filter((v) => /^tag (in pdf|on chart)$|^individual tags$/i.test(v.label)).flatMap((v) => v.value.split(/[,;\s]+/)))];
+    const want = new Set(names.filter(Boolean).map(memberKey));
+    if (!want.size) return [];
+    return ix.entries.filter((x) => x.occ.length && x.key !== sigKey && !groupMembers(x.tag).length && want.has(memberKey(x.tag))).map((x) => x.key);
+  }, [ix, entry, sigKey]);
   const canCompare = groups.some((g) => g.rows.length > 1);
   const defaultTab: Tab = effects.length ? 'effects' : causes.length ? 'causes' : canCompare ? 'voting' : 'effects';
   let tab = (params.get('tab') as Tab) || defaultTab;
@@ -78,9 +86,14 @@ export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSear
       <div className="sig-meta">
         {!entry.occ.length && (
           <span className="where">
-            {groups.length ? 'No row of its own in the imported sheets; see its voting group' : 'Not in any imported C&E sheet; set point or note data only'}
+            {groups.length
+              ? 'No row of its own in the imported sheets; see its voting group'
+              : onChart.length
+                ? 'No row of its own in the imported sheets; its detectors are on the chart:'
+                : 'Not in any imported C&E sheet; set point or note data only'}
           </span>
         )}
+        {!groups.length && onChart.map((k) => <TagLink key={k} tag={ix.byKey.get(k)!.tag} />)}
         {appearances.map((a, i) => (
           <a
             key={i}

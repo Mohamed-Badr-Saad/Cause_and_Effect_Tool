@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { effectsOf, entryDesc, type CEIndex, type Entry, type LinkRow } from '../lib/ceIndex';
-import { describeVote, showVoting, voteShort, type VoteGroup, type VoteRow } from '../lib/voting';
+import { describeVote, groupMembers, showVoting, voteShort, type VoteGroup, type VoteRow } from '../lib/voting';
 import { href, navigate } from '../lib/router';
 import { useApp } from '../lib/context';
 import { CodeChip, TagLink } from './bits';
@@ -36,7 +36,8 @@ export function VotingPanel({ ix, entry, groups, onTable }: { ix: CEIndex; entry
         const sheets = new Set(g.rows.map((r) => r.m));
         const own = g.rows.find((r) => r.key === entry.key);
         // a detector's own chart row that carries a group voting (one detector per row charts)
-        const ownVoting = entry.data.find((d) => d.values.some((v) => v.label === 'Voting'))?.values.find((v) => v.label === 'Voting')?.value;
+        const groupTag = groupMembers(entry.tag).length > 1;
+        const ownVoting = groupTag ? undefined : entry.data.find((d) => d.values.some((v) => v.label === 'Voting'))?.values.find((v) => v.label === 'Voting')?.value;
         const ownIsDetector = own && own.vote.m > 1 && !/[/]/.test(entry.tag) && !/\dOO\d/i.test(entry.tag);
         return (
           <div className="vote-group" key={g.id}>
@@ -53,7 +54,9 @@ export function VotingPanel({ ix, entry, groups, onTable }: { ix: CEIndex; entry
             )}
             {!own && (
               <p className="vote-hint">
-                This detector has no row of its own; it acts through the group's votings below.
+                {groupTag
+                  ? 'This group tag has no row of its own in the imported sheets; the chart lists its detectors one per row. Its votings are below.'
+                  : "This detector has no row of its own; it acts through the group's votings below."}
                 {ownVoting && (
                   <>
                     {' '}The voting written beside it ({showVoting(ownVoting)}) is the group's voting printed on its line.
