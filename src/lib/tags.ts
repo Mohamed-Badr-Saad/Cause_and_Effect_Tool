@@ -17,10 +17,17 @@ export function expandTag(tag: string): string[] {
   const core = coreTag(tag);
   const parts = core.split('/').map((p) => p.trim()).filter(Boolean);
   if (parts.length < 2) return core && core !== normTag(tag) ? [core] : [];
+  // a channel suffix written once at the end belongs to every part: FZ05DFIU005/6_01 → …005_01, …006_01
+  let suffix = '';
+  const sx = /(_\d{1,2})$/.exec(parts[parts.length - 1]);
+  if (sx && !/_\d{1,2}[A-Z]?$/.test(parts[0]) && parts.slice(0, -1).every((p) => !/_\d/.test(p))) {
+    suffix = sx[1];
+    parts[parts.length - 1] = parts[parts.length - 1].slice(0, -suffix.length);
+  }
   const base = parts[0];
-  const out = [base];
+  const out = [base + suffix];
   for (const p of parts.slice(1)) {
-    out.push(p.length >= base.length ? p : base.slice(0, base.length - p.length) + p);
+    out.push((p.length >= base.length ? p : base.slice(0, base.length - p.length) + p) + suffix);
   }
   return out;
 }

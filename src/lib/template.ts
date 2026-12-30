@@ -180,6 +180,9 @@ function howToSheet(o: TemplateOptions): Sheet {
       'Empty, N/A or a dash means no action.'],
     ['Info columns', `From column ${info0}, headed in row 3: Section, Set point, Range, Units, Voting, Notes (note numbers, e.g. "3, 7") and Note text. ` +
       'They are shown with each cause in the app. Delete the ones you do not need, or add your own header in row 3: it is shown under its own name. Keep rows 1 and 2 above them empty.'],
+    ['Voting groups', 'Detectors that vote together (1oo2, 2oo2, 2oo4 …) can be written two ways. One row per voting, the detectors joined in the tag: ' +
+      '"FZ01DFIU005/006 1OO2" and "FZ01DFIU005/006 2OO2". Or one row per detector with its voting in the Voting column, then a row with an empty tag ' +
+      'and only the group voting (e.g. "2OO2 @50%LEL") under them. The app joins them into one voting group and shows the effects of each voting.'],
     ['More columns', `To add effects, insert columns before "${INFO_HEADERS[0]}" (right-click the column letter, Insert), so the info columns stay to the right of the last effect. ` +
       'To add causes, just continue below the last row.'],
     ...(o.notes ? [['Notes sheet', 'Numbered chart notes: No. and Note. Numbers typed in the Notes info column are looked up here and the note text is shown with the signal.'] as [string, string]] : []),

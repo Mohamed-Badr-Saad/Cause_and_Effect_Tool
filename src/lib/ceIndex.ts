@@ -1,6 +1,7 @@
 import type { Dataset, Signal, SignalNote } from './model';
 import { dataFromTag } from './signalData';
 import { compact, coreTag, expandTag, normTag } from './tags';
+import { buildVoteGroups, memberKey, parseVote, type VoteGroup } from './voting';
 
 export type Role = 'cause' | 'effect';
 export interface Occ {
@@ -45,6 +46,12 @@ export interface CEIndex {
   byCore: Map<string, Entry[]>;
   causeLinks: [number, string][][][];
   effectLinks: [number, string][][][];
+  /** detectors that vote together, with one chart row per voting */
+  voteGroups: VoteGroup[];
+  voteByMember: Map<string, number[]>;
+  voteByRow: Map<string, number[]>;
+  /** detector (memberKey) → entries that are that one detector */
+  memberEntries: Map<string, string[]>;
 }
 
 function sig(ds: Dataset, o: Occ): Signal {
@@ -134,7 +141,57 @@ export function buildIndex(ds: Dataset): CEIndex {
     if (list) list.push(e);
     else byCore.set(core, [e]);
   }
-  return { ds, entries: [...byKey.values()], byKey, byCore, causeLinks, effectLinks };
+  // voting of a cause row: written in the tag, else in a Voting column of the same sheet
+  const voteOf = (mi: number, ci: number) => {
+    const m = ds.matrices[mi];
+    const tag = m.causes[ci].tag;
+    const fromTag = parseVote(tag);
+    if (fromTag) return fromTag;
+    const e = byKey.get(normTag(tag));
+    for (const d of e?.data ?? []) {
+      if (d.source !== m.name || d.role === 'effect') continue;
+      const v = d.values.find((x) => x.label === 'Voting');
+      const p = v && parseVote(v.value, true);
+      if (p) return p;
+    }
+    return null;
+  };
+  const { groups: voteGroups, byMember: voteByMember } = buildVoteGroups(ds, voteOf);
+  const voteByRow = new Map<string, number[]>();
+  voteGroups.forEach((g, gi) =>
+    g.rows.forEach((r) => {
+      const l = voteByRow.get(r.key) ?? [];
+      if (!l.includes(gi)) l.push(gi);
+      voteByRow.set(r.key, l);
+    })
+  );
+  // the detectors' own tags find the group rows in a search
+  for (const g of voteGroups)
+    for (const r of g.rows) {
+      const e = byKey.get(r.key);
+      if (!e) continue;
+      const extra = g.members.filter((t) => !e.aliases.includes(t));
+      if (!extra.length) continue;
+      e.aliases.push(...extra);
+      e.hay += ' ' + extra.join(' ').toUpperCase();
+      e.hayC = compact(e.hay);
+    }
+  const memberEntries = new Map<string, string[]>();
+  for (const e of byKey.values()) {
+    if (!/\d/.test(e.tag) || coreTag(e.tag).includes('/') || parseVote(e.tag)) continue;
+    const k = memberKey(e.tag);
+    if (!voteByMember.has(k)) continue;
+    memberEntries.set(k, [...(memberEntries.get(k) ?? []), e.key]);
+  }
+  return { ds, entries: [...byKey.values()], byKey, byCore, causeLinks, effectLinks, voteGroups, voteByMember, voteByRow, memberEntries };
+}
+
+/** Voting groups a signal belongs to: as one of the group's chart rows, or as one of its detectors. */
+export function votingGroupsOf(ix: CEIndex, key: string): VoteGroup[] {
+  const e = ix.byKey.get(key);
+  const out = new Set<number>(ix.voteByRow.get(key) ?? []);
+  if (e && !coreTag(e.tag).includes('/')) for (const g of ix.voteByMember.get(memberKey(e.tag)) ?? []) out.add(g);
+  return [...out].map((g) => ix.voteGroups[g]);
 }
 
 export const entryDesc = (e: Entry | undefined) => e?.descs[0] ?? '';

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/context';
-import { causesOf, dataValue, effectsOf, entryDesc, entryNotes, search, type Role } from '../lib/ceIndex';
+import { voteShort } from '../lib/voting';
+import { causesOf, dataValue, effectsOf, entryDesc, entryNotes, search, votingGroupsOf, type Role } from '../lib/ceIndex';
 import { href, navigate } from '../lib/router';
 import { getRecent } from '../lib/recent';
 import { DropZone, Highlight } from '../components/bits';
@@ -81,6 +82,10 @@ export function HomePage({ query, params }: { query: string; params: URLSearchPa
           {hits.map(({ entry, via }) => {
             const nEff = entry.occ.some((o) => o.role === 'cause') ? effectsOf(ix, entry.key).length : 0;
             const nCau = entry.occ.some((o) => o.role === 'effect') ? causesOf(ix, entry.key).length : 0;
+            // a detector of a voting group: its effects sit on the group's rows (1OO2, 2OO2 …)
+            const vg = votingGroupsOf(ix, entry.key)[0];
+            const vRows = vg ? vg.rows.filter((r) => r.key !== entry.key) : [];
+            const vote = vg?.rows.find((r) => r.key === entry.key)?.vote;
             return (
               <a key={entry.key} className="result" href={href('signal', entry.key)}>
                 <span className="r-tag">
@@ -97,7 +102,12 @@ export function HomePage({ query, params }: { query: string; params: URLSearchPa
                     </span>
                   ))}
                   {entry.trips.length > 0 && <span className="where trip">In {entry.trips.length} trip list{entry.trips.length > 1 ? 's' : ''}</span>}
-                  {!entry.occ.length && <span className="where">Set point / note data only</span>}
+                  {!entry.occ.length && !vg && <span className="where">Set point / note data only</span>}
+                  {vg && (
+                    <span className="where vote" title={vg.members.join(', ')}>
+                      {vote ? `${voteShort(vote)} row of` : 'In'} a {vg.members.length}-detector voting group
+                    </span>
+                  )}
                 </span>
                 <span className="r-counts">
                   {dataValue(entry, 'Set point') && <span className="r-sp">SP {dataValue(entry, 'Set point')}</span>}
@@ -108,6 +118,11 @@ export function HomePage({ query, params }: { query: string; params: URLSearchPa
                   )}
                   {nCau > 0 && <span title="Causes that act on this signal">{nCau} cause{nCau > 1 ? 's' : ''}</span>}
                   {nEff > 0 && <span title="Effects this signal acts on">{nEff} effect{nEff > 1 ? 's' : ''}</span>}
+                  {nEff === 0 && vRows.length > 0 && (
+                    <span title="Effects of the group's votings">
+                      {vRows.map((r) => `${voteShort(r.vote)}${r.vote.level ? '@' + r.vote.level : ''} → ${effectsOf(ix, r.key).length}`).slice(0, 3).join(' · ')} effects
+                    </span>
+                  )}
                 </span>
               </a>
             );

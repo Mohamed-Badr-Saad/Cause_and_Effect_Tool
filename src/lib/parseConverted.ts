@@ -22,6 +22,8 @@
 import type { RawSheet } from './xlsxRead';
 import type { Matrix, SheetReport, Signal, SignalData, SignalNote } from './model';
 
+import { parseVote } from './voting';
+
 type Grid = (string | undefined)[][];
 const clean = (v: string | undefined) => (v ?? '').replace(/\s+/g, ' ').trim();
 const up = (v: string | undefined) => clean(v).toUpperCase();
@@ -353,6 +355,7 @@ function readBlock(sheet: RawSheet, b: Block): ConvertedPage {
     else if (v === 'SOS') infoCols.push({ c, label: 'SOS' });
     else if (v === 'HEALTHY') infoCols.push({ c, label: 'Healthy' });
     else if (v === 'NOTES' || v === 'NOTE') infoCols.push({ c, label: 'Notes' });
+    else if (/^VOT+ING$/.test(v)) infoCols.push({ c, label: 'Voting' });
   }
   const firstInfo = infoCols.length ? Math.min(...infoCols.map((x) => x.c)) : b.eC;
 
@@ -385,11 +388,17 @@ function readBlock(sheet: RawSheet, b: Block): ConvertedPage {
       }
       if (!desc) continue;
       // a voting row such as "2OO2 VIBRATION ALARM HIGH" under the sensors it votes on
-      const vote = /^(\d+\s*OO\s*\d+)/i.exec(desc)?.[1].replace(/\s/g, '').toUpperCase() ?? 'VOTE';
+      const vc = infoCols.find((x) => x.label === 'Voting');
+      const pv = parseVote(desc) ?? parseVote(vc ? clean(row[vc.c]) : '', true);
+      const vote = pv?.text ?? 'VOTE';
+      const size = pv ? Math.max(2, pv.m) : 2;
       const [a, bb] = recent.slice(-2);
       let i = 0;
       if (a && bb) while (i < Math.min(a.length, bb.length) && a[i] === bb[i]) i++;
-      tag = a && bb ? `${a}/${i ? bb.slice(i) : bb} ${vote}` : `${a || 'ROW ' + (r + 1)} ${vote}`;
+      tag =
+        size > 2 && recent.length > 2
+          ? `${recent.slice(-size).join('/')} ${vote}`
+          : a && bb ? `${a}/${i ? bb.slice(i) : bb} ${vote}` : `${a || 'ROW ' + (r + 1)} ${vote}`;
     } else recent.push(tag);
     prevHeading = false;
     const values: Record<string, string> = {};

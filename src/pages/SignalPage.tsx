@@ -9,6 +9,7 @@ import {
   entryDesc,
   entryNotes,
   sameSignal,
+  votingGroupsOf,
   type CEIndex,
   type Entry,
   type LinkRow,
@@ -19,8 +20,10 @@ import { pushRecent } from '../lib/recent';
 import { downloadXlsx, type ExportSheet } from '../lib/xlsxWrite';
 import { CodeChip, Empty, TagLink, copyText } from '../components/bits';
 import { TraceView, hasChain } from '../components/TraceView';
+import { VotingPanel, VotingTable } from '../components/VotingPanel';
+import { showVoting } from '../lib/voting';
 
-type Tab = 'effects' | 'causes' | 'chain';
+type Tab = 'effects' | 'causes' | 'chain' | 'voting';
 const CLASS_ORDER: CodeClass[] = ['action', 'delay', 'abort', 'reset', 'inhibit', 'other'];
 
 export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSearchParams }) {
@@ -29,9 +32,16 @@ export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSear
   const effects = useMemo(() => effectsOf(ix, sigKey), [ix, sigKey]);
   const causes = useMemo(() => causesOf(ix, sigKey), [ix, sigKey]);
   const chain = useMemo(() => hasChain(ix, sigKey), [ix, sigKey]);
-  const related = useMemo(() => sameSignal(ix, sigKey).filter((e) => e.key !== sigKey), [ix, sigKey]);
-  const defaultTab: Tab = effects.length || !causes.length ? 'effects' : 'causes';
-  const tab = (params.get('tab') as Tab) || defaultTab;
+  const groups = useMemo(() => votingGroupsOf(ix, sigKey), [ix, sigKey]);
+  const voteKeys = useMemo(() => new Set(groups.flatMap((g) => g.rows.map((r) => r.key))), [groups]);
+  const related = useMemo(
+    () => sameSignal(ix, sigKey).filter((e) => e.key !== sigKey && !voteKeys.has(e.key)),
+    [ix, sigKey, voteKeys]
+  );
+  const canCompare = groups.some((g) => g.rows.length > 1);
+  const defaultTab: Tab = effects.length ? 'effects' : causes.length ? 'causes' : canCompare ? 'voting' : 'effects';
+  let tab = (params.get('tab') as Tab) || defaultTab;
+  if (tab === 'voting' && !canCompare) tab = 'effects';
 
   useEffect(() => {
     if (entry) pushRecent(entry.key);
@@ -63,9 +73,13 @@ export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSear
 
       <SignalDataPanel entry={entry} />
 
+      {groups.length > 0 && <VotingPanel ix={ix} entry={entry} groups={groups} onTable={() => setTab('voting')} />}
+
       <div className="sig-meta">
         {!entry.occ.length && (
-          <span className="where">Not in any imported C&amp;E sheet; set point or note data only</span>
+          <span className="where">
+            {groups.length ? 'No row of its own in the imported sheets; see its voting group' : 'Not in any imported C&E sheet; set point or note data only'}
+          </span>
         )}
         {appearances.map((a, i) => (
           <a
@@ -96,6 +110,11 @@ export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSear
         <button role="tab" aria-selected={tab === 'causes'} className={tab === 'causes' ? 'on' : ''} onClick={() => setTab('causes')}>
           Causes <span className="count">{causes.length}</span>
         </button>
+        {canCompare && (
+          <button role="tab" aria-selected={tab === 'voting'} className={tab === 'voting' ? 'on' : ''} onClick={() => setTab('voting')}>
+            By voting <span className="count">{groups.reduce((n, g) => n + g.rows.length, 0)}</span>
+          </button>
+        )}
         {chain && (
           <button role="tab" aria-selected={tab === 'chain'} className={tab === 'chain' ? 'on' : ''} onClick={() => setTab('chain')}>
             Trip chain
@@ -105,6 +124,8 @@ export function SignalPage({ sigKey, params }: { sigKey: string; params: URLSear
 
       {tab === 'chain' && chain ? (
         <TraceView root={sigKey} />
+      ) : tab === 'voting' ? (
+        <VotingTable ix={ix} groups={groups} signalTag={entry.tag} />
       ) : tab === 'causes' ? (
         <LinkTable key="c" ix={ix} rows={causes} kind="causes" signalTag={entry.tag} signalDesc={entryDesc(entry)} />
       ) : (
@@ -136,7 +157,7 @@ function SignalDataPanel({ entry }: { entry: Entry }) {
                   {[...main, ...other].map((v, j) => (
                     <div key={j} className={v.label === 'Set point' ? 'sd-sp' : ''}>
                       <dt>{v.label}</dt>
-                      <dd>{v.value}</dd>
+                      <dd>{v.label === 'Voting' ? showVoting(v.value) : v.value}</dd>
                     </div>
                   ))}
                 </dl>

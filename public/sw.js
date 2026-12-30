@@ -2,7 +2,7 @@
 // The whole app is one file (index.html), so caching it plus the manifest and icons is enough to run with no network.
 // Network first: when online the newest version is fetched and cached; when offline the cached copy is served.
 // Imported C&E data is not here: it lives in the browser's IndexedDB and never leaves the device.
-const CACHE = 'ce-explorer-v1';
+const CACHE = 'ce-explorer-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
   './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 

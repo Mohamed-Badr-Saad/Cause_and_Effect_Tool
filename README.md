@@ -98,6 +98,14 @@ use step numbers (1, 2, 3 …), "3 OVR" (step with override), C1/C2 (common alar
 F&G tags that carry their own voting and level, such as `FZ02DGC015/16_01 2OO2 @ 49%LEL`, show that set point
 and voting automatically.
 
+**Voting groups.** Detectors that vote together (1oo2, 2oo2, 2oo4 …) are joined into one group, whichever way the
+chart writes them: one row per voting with the detectors in the tag (`FZ01DFIU005/006 1OO2`, `FZ01DFIU005/006 2OO2`,
+also ranges like `FZ30DFIU5001-20 1OO20`), or one row per detector with the voting in a Voting column, optionally
+followed by an untagged row that holds only the group voting (`2OO2 @50%LEL`), which is named after the detectors
+above it. The signal page of any detector or group row shows a **Voting group** panel (detectors, each voting with
+its effect count, e.g. 1oo2 → 2 effects, 2oo2 → 45 effects) and a **By voting** tab that sets the effects of every
+voting side by side. Search results for a detector that has no row of its own show the group's effect counts.
+
 Set points appear in the signal header, in a data panel with all notes, as a column in result tables and
 exports, and beside each cause in the matrix view.
 

@@ -15,7 +15,8 @@
 import type { RawSheet } from './xlsxRead';
 import type { Matrix, ParseResult, SheetReport, TripGroup, TripItem, Signal } from './model';
 import { parseConverted } from './parseConverted';
-import { detectNotesSheet, detectSignalDataSheet, finalise, infoColumns, rowData, type NotesBook, type PendingData } from './signalData';
+import { detectNotesSheet, detectSignalDataSheet, finalise, headerField, infoColumns, rowData, type NotesBook, type PendingData } from './signalData';
+import { parseVote } from './voting';
 
 const clean = (v: string | undefined) => (v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -76,19 +77,36 @@ function parseMatrix(sheet: RawSheet, file: string, tagRow: number, labelCol: nu
   const numCol = labelCol;
   const causes: Signal[] = [];
   const links: [number, number, string][] = [];
+  const recent: string[] = [];
+  const vCol = info.find((x) => headerField(x.header).label === 'Voting');
   for (let r = tagRow + 1; r < rows.length; r++) {
     const row = rows[r];
     if (!row) continue;
     const tag = clean(row[tagCol]);
     const desc = clean(row[descCol]);
-    // Skip the effect-number row and repeated header rows.
-    if (!tag && !desc) continue;
+    // Skip the effect-number row and repeated header rows (a row with only a voting, "2OO2", is kept).
+    if (!tag && !desc && !(vCol && parseVote(clean(row[vCol.col]), true))) continue;
     const up = tag.toUpperCase().replace(/[\s.]/g, '');
     if (up === 'TAGNO' || up === 'TAG') continue;
     // A row with a title but no tag and no marks is a section heading ("PLANT SHUTDOWN - LEVEL 0 (ZONE 1)").
-    if (!tag && ![...colToEffect.keys()].some((c) => clean(row[c]) && !/^(N\/?A|-+|—)$/i.test(clean(row[c])))) continue;
+    if (!tag && ![...colToEffect.keys()].some((c) => clean(row[c]) && !/^(N\/?A|-+|—)$/i.test(clean(row[c])))) {
+      recent.length = 0;
+      continue;
+    }
+    let rowTag = tag;
+    if (tag) recent.push(tag);
+    else {
+      // a voting row with no tag under the detectors it votes on ("2OO2 @50%LEL"): name it after them
+      const vote = parseVote(vCol ? clean(row[vCol.col]) : '', true) ?? parseVote(desc);
+      if (vote && recent.length) {
+        const mem = recent.slice(-Math.min(vote.m, recent.length)).map((t) => t.split(' ')[0]);
+        const raw = vCol ? clean(row[vCol.col]) : desc;
+        const at = /@\s*\S+/.exec(raw)?.[0] ?? '';
+        rowTag = `${mem.join('/')} ${vote.text}${at ? ' ' + at : ''}`;
+      }
+    }
     const ci = causes.length;
-    causes.push({ tag: tag || `(row ${r + 1})`, desc, num: clean(row[numCol]) });
+    causes.push({ tag: rowTag || `(row ${r + 1})`, desc, num: clean(row[numCol]) });
     if (info.length) {
       const d = rowData(row, info, causes[ci].tag, name, file, 'cause');
       if (d) data.push(d);
